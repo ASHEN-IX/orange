@@ -1,4 +1,4 @@
-# Data contracts (Phase 1)
+# Data contracts
 
 All API responses use schema version `1.0.0`. Synthetic records and derived values carry a synthetic provenance marker and must never be presented as production measurements. Dates are ISO-8601 timestamps or dates as appropriate. Unavailable analytical values are `null`, not fabricated defaults.
 
@@ -35,3 +35,16 @@ A `Customer` uses a pseudonymous customer identifier, a product (`Mobile` or `Ma
 ## Error behavior
 
 Unknown customer identifiers return HTTP 404. Invalid filters, pagination, sorting keys, and values are rejected with a consistent structured error response. Missing/unavailable analytics use `null` and an explicit unevaluated state rather than a success-shaped fallback.
+
+
+## Phase 2 additive contracts
+
+Existing routes, fields, schema version, deterministic fixtures and CX calculations are preserved.
+
+- `RegionStatistics` adds nullable `qos_average`, nullable `qoe_average`, and integer `complaint_count`. Component means use the selected period, exclude missing values and remain null without observations. Complaint counts include events since the selected period cutoff.
+- `NetworkSite` adds nullable period-based `qos_average` and `qoe_average`, using the same component aggregation as the overview.
+- `GET /api/v1/complaints/overview` accepts `period=1m|3m|6m` (default 6m), optional `product=Mobile|Maxbox` and valid `governorate`. It returns `total_complaints`, `affected_customers`, `recurring_customers`, category/status count dictionaries, newest-first `items: Complaint[]`, and standard metadata. Recurrence counts distinct customers with more than one event in the same category within the period. Invalid filters return 422. This fixture-sized endpoint returns events without server pagination; the UI paginates them locally.
+
+The period cutoff is the fixture observation end minus 30, 90 or 180 days, inclusive. Customer listing/detail and churn predictions retain Phase 1 latest-snapshot semantics. The frontend explicitly states this distinction. Global product/region apply to aggregate screens; a dedicated customer profile remains tied to its ID. Geographic local selection overrides global region only for its labelled population drill-down. Product comparison intentionally shows both products within the selected region/period.
+
+No mutation endpoints were added. Confirmed action creation/status changes live only in frontend memory until reload. Responsible-team labels are explicitly demo assignments, not fields supplied by the API.

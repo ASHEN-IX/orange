@@ -1,0 +1,12 @@
+{
+  "source": "https://github.com/wmgeolab/geoBoundaries/tree/main/releaseData/gbOpen/TUN/ADM1",
+  "download_url": "https://media.githubusercontent.com/media/wmgeolab/geoBoundaries/main/releaseData/gbOpen/TUN/ADM1/geoBoundaries-TUN-ADM1_simplified.geojson",
+  "retrieved_at": "2026-12-13",
+  "sha256": "c8961d7e933079295bdec215c4783c93774696f0600419a2f11779d81f8fb885",
+  "boundary_id": "TUN-ADM1-13205935",
+  "boundary_year": "2017",
+  "build_date": "Dec 12, 2023",
+  "license": "Open Data Commons Open Database License 1.0",
+  "feature_count": 24,
+  "modifications": "None. Original simplified GeoJSON bundled unchanged; names normalized at runtime to match API."
+}

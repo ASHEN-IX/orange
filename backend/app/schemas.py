@@ -144,6 +144,9 @@ class RegionStatistics(BaseModel):
     scored_customer_count: int = Field(ge=0)
     unscored_customer_count: int = Field(ge=0)
     cxi_average: float | None = Field(default=None, ge=0, le=100)
+    qos_average: float | None = None
+    qoe_average: float | None = None
+    complaint_count: int = 0
     cxi_classifications: dict[CXIClassification, int]
     product_distribution: dict[Product, int]
     high_risk_customer_count: int = Field(ge=0)
@@ -167,6 +170,8 @@ class NetworkSite(BaseModel):
     customer_count: int = Field(ge=0)
     cxi_average: float | None = Field(default=None, ge=0, le=100)
     incident_count: int = Field(ge=0)
+    qos_average: float | None = None
+    qoe_average: float | None = None
     cells: list[NetworkCell]
 
 
@@ -308,4 +313,14 @@ class ErrorBody(BaseModel):
 
 class ErrorResponse(BaseModel):
     error: ErrorBody
+    metadata: ResponseMetadata
+
+
+class ComplaintOverviewResponse(BaseModel):
+    total_complaints: int
+    affected_customers: int
+    recurring_customers: int
+    categories: dict[str, int]
+    statuses: dict[str, int]
+    items: list[Complaint]
     metadata: ResponseMetadata

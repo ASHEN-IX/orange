@@ -1,6 +1,6 @@
 # CX PULSE
 
-CX PULSE is a hackathon prototype for customer-experience and churn intelligence at Orange Tunisia. Phase 1 establishes a runnable web application and versioned API over deterministic, explicitly synthetic data. It does not train models or connect to real customer systems.
+CX PULSE is a hackathon prototype for customer-experience and churn intelligence at Orange Tunisia. Phase 2 adds a complete analyst frontend to the Phase 1 versioned API over deterministic, explicitly synthetic data. It does not train models or connect to real customer systems.
 
 ## Run locally
 
@@ -66,6 +66,7 @@ Versioned routes are served under `/api/v1`:
 - `GET /geo/governorates`
 - `GET /churn/overview`
 - `GET /network/overview`
+- `GET /complaints/overview`
 - `GET /actions`
 - `GET /models/health`
 
@@ -74,3 +75,7 @@ Interactive OpenAPI documentation is available at `/docs`.
 ## Limitations
 
 All customers, network events, indicators, experience scores, attributions, and churn predictions in Phase 1 are artificial. The churn horizon and risk cutoff are provisional configuration values, not validated model policy. CXI is a normalized operational index, not measured subjective satisfaction. Raw KPI normalization, real data ingestion, model training/serving, persistence, and AI integrations are out of scope.
+
+## Phase 2 frontend
+
+Eight analyst sections, Customer 360°, and a contextual simulated Copilot share dark/light themes and global filters. MapLibre loads verified, locally bundled boundaries for all 24 governorates. All interventions require confirmation and remain session simulations. See [Phase 2 delivery report](docs/phase2-report.md) for screens, validation, additive API changes, geography provenance, screenshots and limitations.

@@ -17,6 +17,7 @@ from app.schemas import (
     ActionPriority,
     ActionScope,
     ChurnOverviewResponse,
+    ComplaintOverviewResponse,
     Customer,
     CustomerDetail,
     CustomerDetailResponse,
@@ -91,6 +92,16 @@ def _filtered_customers(
     ]
 
 
+def _component_average(customers: list[dict[str, Any]], period: str, key: str) -> float | None:
+    values = [
+        customer["indicators"][index][key]
+        for customer in customers
+        for index in range(6 - int(period[0]), 6)
+        if customer["indicators"][index][key] is not None
+    ]
+    return round(sum(values) / len(values), 1) if values else None
+
+
 def _governorate_statistics(
     dataset: Dataset,
     period: str,
@@ -143,6 +154,12 @@ def _governorate_statistics(
                 scored_customer_count=len(scores),
                 unscored_customer_count=len(customers) - len(scores),
                 cxi_average=sum(scores) / len(scores) if scores else None,
+                qos_average=_component_average(customers, period, "qos_score"),
+                qoe_average=_component_average(customers, period, "qoe_score"),
+                complaint_count=sum(
+                    _is_in_period(item["created_at"], period, dataset)
+                    for customer in customers for item in customer["complaints"]
+                ),
                 cxi_classifications={
                     classification: classifications.get(classification, 0)
                     for classification in CLASSIFICATIONS
@@ -526,6 +543,8 @@ def create_router(dataset: Dataset, settings: Settings) -> APIRouter:
                         "cxi_average": cxi_average,
                         "incident_count": incidents_by_site[site["site_id"]],
                         "cells": cells,
+                        "qos_average": _component_average(site_customers, period, "qos_score"),
+                        "qoe_average": _component_average(site_customers, period, "qoe_score"),
                     }
                 )
             )
@@ -586,6 +605,30 @@ def create_router(dataset: Dataset, settings: Settings) -> APIRouter:
         filtered.sort(key=lambda item: (priority_order[item["priority"]], item["action_id"]))
         values = _page(filtered, page, page_size, response_metadata)
         return PaginatedResponse[RecommendedAction](**values)
+
+    @router.get("/complaints/overview", response_model=ComplaintOverviewResponse, tags=["complaints"])
+    def complaint_overview(
+        period: str = Query(default="6m", pattern="^(1m|3m|6m)$"),
+        product: Product | None = None,
+        governorate: str | None = None,
+    ) -> ComplaintOverviewResponse:
+        if governorate and governorate.casefold() not in {name.casefold() for name in GOVERNORATES}:
+            raise HTTPException(status_code=422, detail="Unknown governorate.")
+        customers = _filtered_customers(dataset, product, governorate, period)
+        complaints = [
+            item for customer in customers for item in customer["complaints"]
+            if _is_in_period(item["created_at"], period, dataset)
+        ]
+        customer_categories = Counter((item["customer_id"], item["category"]) for item in complaints)
+        return ComplaintOverviewResponse(
+            total_complaints=len(complaints),
+            affected_customers=len({item["customer_id"] for item in complaints}),
+            recurring_customers=len({customer for (customer, _), count in customer_categories.items() if count > 1}),
+            categories=dict(Counter(item["category"] for item in complaints)),
+            statuses=dict(Counter(item["status"] for item in complaints)),
+            items=sorted(complaints, key=lambda item: item["created_at"], reverse=True),
+            metadata=response_metadata,
+        )
 
     @router.get(
         "/models/health",

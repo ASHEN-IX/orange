@@ -1,15 +1,9 @@
-import { WorkspacePage } from "@/components/pages/workspace-page";
-
-export default function ActionsPage() {
+import { Suspense } from "react";
+import { ActionsPage } from "@/components/pages/intelligence-pages";
+export default function Page() {
   return (
-    <WorkspacePage
-      eyebrow="Engagement"
-      title="Recommended actions"
-      description="Turn customer insights into thoughtful next steps."
-      icon="WandSparkles"
-      endpoint="/api/v1/actions"
-      message="There are no recommended actions to show."
-      detail="Recommendations will be generated from your connected customer and experience signals."
-    />
+    <Suspense fallback={<div className="state">Loading workspace…</div>}>
+      <ActionsPage />
+    </Suspense>
   );
 }
