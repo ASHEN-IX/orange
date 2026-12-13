@@ -40,3 +40,25 @@ export async function fetchApiResource(
   if (!response.ok) throw new Error(`Request failed (${response.status})`);
   return response.json();
 }
+
+export async function sendJson<T = unknown>(
+  method: "POST" | "PATCH",
+  path: string,
+  body: unknown,
+): Promise<T> {
+  if (!path.startsWith("/api/v1/")) {
+    throw new Error("API resources must use the same-origin /api/v1 path.");
+  }
+  const response = await fetch(path, {
+    method,
+    headers: { Accept: "application/json", "Content-Type": "application/json" },
+    body: JSON.stringify(body),
+  });
+  const payload = (await response.json().catch(() => null)) as {
+    error?: { message?: string };
+  } | null;
+  if (!response.ok) {
+    throw new Error(payload?.error?.message ?? `Request failed (${response.status})`);
+  }
+  return payload as T;
+}

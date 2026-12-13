@@ -6,6 +6,7 @@ import {
   Bot,
   ChevronLeft,
   ChevronRight,
+  Gauge,
   LayoutDashboard,
   Map,
   Menu,
@@ -28,7 +29,8 @@ export const navigation = [
   { href: "/customers", label: "Customer Explorer", icon: UsersRound },
   { href: "/churn", label: "Churn Intelligence", icon: Activity },
   { href: "/network", label: "Network & Experience", icon: Network },
-  { href: "/complaints", label: "Complaint Intelligence", icon: MessageSquare },
+  { href: "/complaints", label: "Contact & Complaint Intelligence", icon: MessageSquare },
+  { href: "/qoe", label: "QoE Scoring", icon: Gauge },
   { href: "/actions", label: "Action Center", icon: WandSparkles },
   { href: "/models", label: "Model Observatory", icon: Boxes },
 ];

@@ -1,0 +1,17 @@
+{
+  "version": "0.0.1",
+  "configurations": [
+    {
+      "name": "backend-dev",
+      "runtimeExecutable": "bash",
+      "runtimeArgs": ["-c", "cd backend && ACTION_DB_PATH=/tmp/cxp-dev-actions.sqlite3 exec .venv/bin/uvicorn app.main:app --port 8010"],
+      "port": 8010
+    },
+    {
+      "name": "frontend-dev",
+      "runtimeExecutable": "bash",
+      "runtimeArgs": ["-c", "cd frontend && API_INTERNAL_URL=http://127.0.0.1:8010 exec pnpm exec next dev -p 3010"],
+      "port": 3010
+    }
+  ]
+}

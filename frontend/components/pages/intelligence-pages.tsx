@@ -5,6 +5,12 @@ import { useDashboard } from "@/lib/dashboard-context";
 import { useApiResource } from "@/components/use-api-resource";
 import { useActions } from "@/components/action-workflow";
 import {
+  ChurnModelPanel,
+  ContactTypologyPanel,
+  InternalActionsPanel,
+  ModelReadinessPanel,
+} from "@/components/pages/phase3-pages";
+import {
   Badge,
   Bars,
   CustomerTable,
@@ -53,6 +59,7 @@ export function ChurnPage() {
         Prioritize customers at elevated risk and inspect the signals behind the
         prediction.
       </Heading>
+      <ChurnModelPanel />
       <State query={q}>
         {d && (
           <>
@@ -309,10 +316,11 @@ export function ComplaintsPage() {
     d?.items.filter((c) => category === "all" || c.category === category) ?? [];
   return (
     <>
-      <Heading title="Complaint intelligence">
+      <Heading title="Contact & Complaint Intelligence">
         Investigate complaint volumes, recurring categories and affected
         customers.
       </Heading>
+      <ContactTypologyPanel />
       <State query={q}>
         {d && (
           <>
@@ -440,6 +448,7 @@ export function ActionsPage() {
       <Heading title="Action center">
         Review proposed interventions and coordinate simulated corrective work.
       </Heading>
+      <InternalActionsPanel />
       <div className="notice">
         All actions are simulated. Creating or changing an action requires
         confirmation. Team assignments are demo workflow labels; changes last
@@ -585,6 +594,7 @@ export function ModelsPage() {
         Inspect inference availability, data provenance and evaluation
         readiness.
       </Heading>
+      <ModelReadinessPanel />
       <State query={q}>
         {d && (
           <>

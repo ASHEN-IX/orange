@@ -3,16 +3,38 @@ import { useEffect, useRef, useState } from "react";
 import { usePathname } from "next/navigation";
 import { X, Bot, Send } from "lucide-react";
 import { useDashboard } from "@/lib/dashboard-context";
-import { fetchApiResource } from "@/lib/api";
-import { number, percent } from "@/components/analytics-ui";
-import type { Detail, Overview } from "@/lib/contracts";
+import { sendJson } from "@/lib/api";
+
+type Proposal = {
+  proposal_id: string;
+  executed: boolean;
+  action: { title: string; customer_id: string; priority: string };
+};
+type ChatReply = {
+  mode: string;
+  reply: string;
+  tool_calls?: { tool: string }[];
+  proposal?: Proposal | null;
+  fallback_reason?: string | null;
+};
+type ChatMessage = {
+  user: boolean;
+  text: string;
+  mode?: string;
+  tools?: string[];
+  proposal?: Proposal | null;
+  note?: string | null;
+};
+const MODE_LABEL: Record<string, string> = {
+  deterministic: "DETERMINISTIC COPILOT (no LLM)",
+  bedrock: "BEDROCK COPILOT",
+  deterministic_fallback: "DETERMINISTIC FALLBACK (Bedrock unavailable)",
+};
 export function CopilotPanel() {
-  const { copilotOpen, setCopilotOpen, filters } = useDashboard();
+  const { copilotOpen, setCopilotOpen } = useDashboard();
   const pathname = usePathname();
   const [question, setQuestion] = useState("");
-  const [messages, setMessages] = useState<{ user: boolean; text: string }[]>(
-    [],
-  );
+  const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [busy, setBusy] = useState(false);
   const panel = useRef<HTMLElement>(null);
   const input = useRef<HTMLTextAreaElement>(null);
@@ -44,38 +66,35 @@ export function CopilotPanel() {
       previous?.focus();
     };
   }, [copilotOpen, setCopilotOpen]);
-  async function ask(text: string) {
+  async function ask(text: string, confirmId?: string) {
     if (busy || !text.trim()) return;
     setBusy(true);
     setQuestion("");
     setMessages((m) => [...m, { user: true, text }]);
     try {
-      let answer: string;
-      const match = pathname.match(/^\/customers\/([^/]+)$/);
-      if (match && /customer|explain|profile|risk/i.test(text)) {
-        const { customer: c } = (await fetchApiResource(
-          `/api/v1/customers/${encodeURIComponent(match[1])}`,
-        )) as { customer: Detail };
-        const signals = c.churn_prediction.feature_attributions
-          .filter((f) => f.direction === "increases_risk")
-          .map((f) => f.feature.replace(/_/g, " "))
-          .join(", ");
-        answer = `${c.customer_id} · ${c.product} · ${c.governorate}\nLatest CX: ${number(c.experience.cxi_score)} / 100. Synthetic churn probability: ${percent(c.churn_prediction.probability)} (${c.churn_prediction.risk_tier}). Associated synthetic signals: ${signals || "none"}.\nReview the Network, Complaints and Actions tabs. These are heuristic explanations, not trained-model attributions.`;
-      } else {
-        const d = (await fetchApiResource(
-          "/api/v1/overview",
-          filters,
-        )) as Overview;
-        answer = `Scope: ${filters.product === "all" ? "all products" : filters.product}, ${filters.region === "all" ? "Tunisia" : filters.region}, ${filters.period}.\n${number(d.customer_population.total, 0)} customers; ${number(d.customer_population.evaluated, 0)} evaluated. Period-average CX: ${number(d.cxi.score)} / 100.\n${d.high_risk.count} customers at high risk (${number(d.high_risk.percentage)}%, latest predictions). ${d.proposed_action_count} proposed simulated interventions.\n${/network|qos|qoe/i.test(text) ? `QoS ${number(d.averages.qos)}; QoE ${number(d.averages.qoe)}. Open Network & Experience for site diagnostics.` : /model|triton|accuracy/i.test(text) ? "Triton and trained-model evaluation are unavailable. Predictions use synthetic rules." : "Explore Geo Intelligence for regional comparison or Customer Explorer for individual investigation."}\nThis deterministic demo supports cohort summaries, network summaries, model status and customer explanations. It does not execute actions.`;
-      }
-      setMessages((m) => [...m, { user: false, text: answer }]);
-    } catch {
+      const history = messages
+        .slice(-10)
+        .map((m) => ({ role: m.user ? "user" : "assistant", content: m.text }));
+      const r = await sendJson<ChatReply>("POST", "/api/v1/copilot/chat", {
+        message: text,
+        history,
+        confirm_proposal_id: confirmId ?? null,
+      });
       setMessages((m) => [
         ...m,
         {
           user: false,
-          text: "The API data is unavailable. Check the backend and retry your question.",
+          text: r.reply,
+          mode: r.mode,
+          tools: (r.tool_calls ?? []).map((t) => t.tool),
+          proposal: r.proposal ?? null,
+          note: r.fallback_reason ?? null,
         },
+      ]);
+    } catch (error) {
+      setMessages((m) => [
+        ...m,
+        { user: false, text: `Copilot unavailable: ${(error as Error).message}` },
       ]);
     } finally {
       setBusy(false);
@@ -113,15 +132,16 @@ export function CopilotPanel() {
         </div>
         <div className="drawer-body">
           <div className="notice">
-            Simulated assistant · deterministic responses from the existing API.
-            No live LLM. Current page: {pathname}.
+            Answers come from controlled backend tools; the mode is shown on each
+            reply. The assistant never computes metrics and never changes data
+            without your confirmation. Current page: {pathname}.
           </div>
           <div style={{ display: "flex", flexWrap: "wrap", gap: 8 }}>
             {[
-              "Summarize risk",
-              "Explain customer",
-              "Network summary",
-              "Model status",
+              "Explain CUST-000001",
+              "QoE for CUST-000001",
+              "Stats for Tunis",
+              "Propose action for CUST-000001",
             ].map((t) => (
               <button key={t} disabled={busy} onClick={() => void ask(t)}>
                 {t}
@@ -132,9 +152,27 @@ export function CopilotPanel() {
             {messages.map((m, i) => (
               <div className={`chat-msg ${m.user ? "user" : ""}`} key={i}>
                 <span className="team-label">
-                  {m.user ? "YOU" : "SIMULATED COPILOT"}
+                  {m.user ? "YOU" : (MODE_LABEL[m.mode ?? ""] ?? "COPILOT")}
                 </span>
                 {m.text}
+                {m.note && <div className="kpi-note">{m.note}</div>}
+                {m.tools && m.tools.length > 0 && (
+                  <div className="kpi-note">Tools used: {m.tools.join(", ")}</div>
+                )}
+                {m.proposal && (
+                  <div className="notice">
+                    Proposed (not executed): {m.proposal.action.title} for{" "}
+                    {m.proposal.action.customer_id}.{" "}
+                    <button
+                      disabled={busy}
+                      onClick={() =>
+                        void ask("Confirm proposed action", m.proposal!.proposal_id)
+                      }
+                    >
+                      Confirm and create internal action
+                    </button>
+                  </div>
+                )}
               </div>
             ))}
             {busy && <div className="chat-msg">Reading API data…</div>}

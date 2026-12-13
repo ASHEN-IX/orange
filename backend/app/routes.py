@@ -158,7 +158,8 @@ def _governorate_statistics(
                 qoe_average=_component_average(customers, period, "qoe_score"),
                 complaint_count=sum(
                     _is_in_period(item["created_at"], period, dataset)
-                    for customer in customers for item in customer["complaints"]
+                    for customer in customers
+                    for item in customer["complaints"]
                 ),
                 cxi_classifications={
                     classification: classifications.get(classification, 0)
@@ -606,7 +607,9 @@ def create_router(dataset: Dataset, settings: Settings) -> APIRouter:
         values = _page(filtered, page, page_size, response_metadata)
         return PaginatedResponse[RecommendedAction](**values)
 
-    @router.get("/complaints/overview", response_model=ComplaintOverviewResponse, tags=["complaints"])
+    @router.get(
+        "/complaints/overview", response_model=ComplaintOverviewResponse, tags=["complaints"]
+    )
     def complaint_overview(
         period: str = Query(default="6m", pattern="^(1m|3m|6m)$"),
         product: Product | None = None,
@@ -616,14 +619,20 @@ def create_router(dataset: Dataset, settings: Settings) -> APIRouter:
             raise HTTPException(status_code=422, detail="Unknown governorate.")
         customers = _filtered_customers(dataset, product, governorate, period)
         complaints = [
-            item for customer in customers for item in customer["complaints"]
+            item
+            for customer in customers
+            for item in customer["complaints"]
             if _is_in_period(item["created_at"], period, dataset)
         ]
-        customer_categories = Counter((item["customer_id"], item["category"]) for item in complaints)
+        customer_categories = Counter(
+            (item["customer_id"], item["category"]) for item in complaints
+        )
         return ComplaintOverviewResponse(
             total_complaints=len(complaints),
             affected_customers=len({item["customer_id"] for item in complaints}),
-            recurring_customers=len({customer for (customer, _), count in customer_categories.items() if count > 1}),
+            recurring_customers=len(
+                {customer for (customer, _), count in customer_categories.items() if count > 1}
+            ),
             categories=dict(Counter(item["category"] for item in complaints)),
             statuses=dict(Counter(item["status"] for item in complaints)),
             items=sorted(complaints, key=lambda item: item["created_at"], reverse=True),
