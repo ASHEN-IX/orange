@@ -32,10 +32,17 @@ data/raw/
 *.duckdb
 *.sqlite
 *.sqlite3
+*.onnx
 model_repository/**/*
 !model_repository/README.md
 !model_repository/.gitkeep
-*.onnx
+# Clearly-labelled deterministic integration test model (not a production model)
+!model_repository/cxp_integration_test/
+!model_repository/cxp_integration_test/config.pbtxt
+!model_repository/cxp_integration_test/1/
+!model_repository/cxp_integration_test/1/model.onnx
+!model_repository/manifests/
+!model_repository/manifests/cxp_integration_test.manifest.json
 *.plan
 *.pt
 *.pth

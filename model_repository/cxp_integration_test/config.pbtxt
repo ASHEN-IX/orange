@@ -1,0 +1,7 @@
+# Deterministic integration-test model. NOT a CX Pulse production model.
+name: "cxp_integration_test"
+backend: "onnxruntime"
+max_batch_size: 0
+input [ { name: "features" data_type: TYPE_FP32 dims: [ -1, 4 ] } ]
+output [ { name: "score" data_type: TYPE_FP32 dims: [ -1, 1 ] } ]
+instance_group [ { kind: KIND_CPU count: 1 } ]

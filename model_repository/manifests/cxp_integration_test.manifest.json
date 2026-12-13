@@ -1,0 +1,91 @@
+{
+  "manifest_schema_version": "1.0",
+  "task_id": "integration_test",
+  "is_test_model": true,
+  "model": {
+    "model_id": "cxp_integration_test",
+    "version": "1"
+  },
+  "artifact": {
+    "format": "onnx",
+    "path": "cxp_integration_test/1/model.onnx",
+    "sha256": "7dbd10d0f3e998732cb9722d4e67867fb6da87e3aacfc763d1ccac26fea806fa",
+    "size_bytes": 268
+  },
+  "backend": {
+    "type": "onnxruntime",
+    "triton_model_name": "cxp_integration_test"
+  },
+  "inputs": [
+    {
+      "name": "features",
+      "datatype": "FP32",
+      "shape": [
+        -1,
+        4
+      ]
+    }
+  ],
+  "outputs": [
+    {
+      "name": "score",
+      "datatype": "FP32",
+      "shape": [
+        -1,
+        1
+      ],
+      "semantics": "score"
+    }
+  ],
+  "feature_names": [
+    "f0",
+    "f1",
+    "f2",
+    "f3"
+  ],
+  "preprocessing_version": "none",
+  "calibration": "not_applicable",
+  "data_version": "test-fixture",
+  "test_cases": [
+    {
+      "name": "known_vector",
+      "inputs": {
+        "features": [
+          [
+            1,
+            2,
+            3,
+            4
+          ]
+        ]
+      },
+      "expected_outputs": {
+        "score": [
+          [
+            30.5
+          ]
+        ]
+      }
+    },
+    {
+      "name": "zeros_give_bias",
+      "inputs": {
+        "features": [
+          [
+            0,
+            0,
+            0,
+            0
+          ]
+        ]
+      },
+      "expected_outputs": {
+        "score": [
+          [
+            0.5
+          ]
+        ]
+      }
+    }
+  ]
+}

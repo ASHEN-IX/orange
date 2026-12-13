@@ -1,0 +1,8 @@
+# Optional GPU override for Triton: add `-f docker-compose.gpu.yml` (needs NVIDIA container toolkit).
+services:
+  triton:
+    deploy:
+      resources:
+        reservations:
+          devices:
+            - { driver: nvidia, count: 1, capabilities: [gpu] }

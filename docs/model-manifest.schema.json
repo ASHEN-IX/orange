@@ -1,0 +1,388 @@
+{
+  "$defs": {
+    "Artifact": {
+      "additionalProperties": false,
+      "properties": {
+        "format": {
+          "title": "Format",
+          "type": "string"
+        },
+        "path": {
+          "minLength": 1,
+          "title": "Path",
+          "type": "string"
+        },
+        "sha256": {
+          "pattern": "^[0-9a-f]{64}$",
+          "title": "Sha256",
+          "type": "string"
+        },
+        "size_bytes": {
+          "anyOf": [
+            {
+              "minimum": 0,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Size Bytes"
+        }
+      },
+      "required": [
+        "format",
+        "path",
+        "sha256"
+      ],
+      "title": "Artifact",
+      "type": "object"
+    },
+    "BackendSpec": {
+      "additionalProperties": false,
+      "properties": {
+        "type": {
+          "enum": [
+            "onnxruntime",
+            "fil",
+            "python",
+            "none"
+          ],
+          "title": "Type",
+          "type": "string"
+        },
+        "triton_model_name": {
+          "minLength": 1,
+          "pattern": "^[A-Za-z0-9_.-]+$",
+          "title": "Triton Model Name",
+          "type": "string"
+        },
+        "max_batch_size": {
+          "default": 0,
+          "minimum": 0,
+          "title": "Max Batch Size",
+          "type": "integer"
+        },
+        "reviewed_by": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Required for the python backend: a named reviewer of the executable code.",
+          "title": "Reviewed By"
+        }
+      },
+      "required": [
+        "type",
+        "triton_model_name"
+      ],
+      "title": "BackendSpec",
+      "type": "object"
+    },
+    "ModelIdentity": {
+      "additionalProperties": false,
+      "properties": {
+        "model_id": {
+          "minLength": 1,
+          "pattern": "^[A-Za-z0-9_.-]+$",
+          "title": "Model Id",
+          "type": "string"
+        },
+        "version": {
+          "minLength": 1,
+          "pattern": "^[A-Za-z0-9_.+-]+$",
+          "title": "Version",
+          "type": "string"
+        }
+      },
+      "required": [
+        "model_id",
+        "version"
+      ],
+      "title": "ModelIdentity",
+      "type": "object"
+    },
+    "Period": {
+      "additionalProperties": false,
+      "properties": {
+        "start": {
+          "format": "date",
+          "title": "Start",
+          "type": "string"
+        },
+        "end": {
+          "format": "date",
+          "title": "End",
+          "type": "string"
+        }
+      },
+      "required": [
+        "start",
+        "end"
+      ],
+      "title": "Period",
+      "type": "object"
+    },
+    "TensorSpec": {
+      "additionalProperties": false,
+      "properties": {
+        "name": {
+          "minLength": 1,
+          "title": "Name",
+          "type": "string"
+        },
+        "shape": {
+          "description": "-1 denotes a dynamic dimension.",
+          "items": {
+            "type": "integer"
+          },
+          "minItems": 1,
+          "title": "Shape",
+          "type": "array"
+        },
+        "datatype": {
+          "enum": [
+            "BOOL",
+            "UINT8",
+            "INT8",
+            "INT16",
+            "INT32",
+            "INT64",
+            "FP16",
+            "FP32",
+            "FP64"
+          ],
+          "title": "Datatype",
+          "type": "string"
+        },
+        "semantics": {
+          "anyOf": [
+            {
+              "enum": [
+                "score",
+                "probability",
+                "logits",
+                "class_index",
+                "class_probabilities",
+                "regression"
+              ],
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Semantics"
+        }
+      },
+      "required": [
+        "name",
+        "shape",
+        "datatype"
+      ],
+      "title": "TensorSpec",
+      "type": "object"
+    },
+    "TestCase": {
+      "additionalProperties": false,
+      "properties": {
+        "name": {
+          "title": "Name",
+          "type": "string"
+        },
+        "inputs": {
+          "additionalProperties": true,
+          "title": "Inputs",
+          "type": "object"
+        },
+        "expected_outputs": {
+          "additionalProperties": true,
+          "title": "Expected Outputs",
+          "type": "object"
+        },
+        "rtol": {
+          "default": 1e-05,
+          "minimum": 0,
+          "title": "Rtol",
+          "type": "number"
+        },
+        "atol": {
+          "default": 1e-06,
+          "minimum": 0,
+          "title": "Atol",
+          "type": "number"
+        }
+      },
+      "required": [
+        "name",
+        "inputs",
+        "expected_outputs"
+      ],
+      "title": "TestCase",
+      "type": "object"
+    }
+  },
+  "additionalProperties": false,
+  "properties": {
+    "manifest_schema_version": {
+      "const": "1.0",
+      "default": "1.0",
+      "title": "Manifest Schema Version",
+      "type": "string"
+    },
+    "task_id": {
+      "enum": [
+        "churn_prediction",
+        "contact_typology",
+        "qoe_scoring",
+        "integration_test"
+      ],
+      "title": "Task Id",
+      "type": "string"
+    },
+    "is_test_model": {
+      "default": false,
+      "title": "Is Test Model",
+      "type": "boolean"
+    },
+    "model": {
+      "$ref": "#/$defs/ModelIdentity"
+    },
+    "artifact": {
+      "$ref": "#/$defs/Artifact"
+    },
+    "backend": {
+      "$ref": "#/$defs/BackendSpec"
+    },
+    "inputs": {
+      "items": {
+        "$ref": "#/$defs/TensorSpec"
+      },
+      "minItems": 1,
+      "title": "Inputs",
+      "type": "array"
+    },
+    "feature_names": {
+      "items": {
+        "type": "string"
+      },
+      "minItems": 1,
+      "title": "Feature Names",
+      "type": "array"
+    },
+    "preprocessing_version": {
+      "minLength": 1,
+      "title": "Preprocessing Version",
+      "type": "string"
+    },
+    "outputs": {
+      "items": {
+        "$ref": "#/$defs/TensorSpec"
+      },
+      "minItems": 1,
+      "title": "Outputs",
+      "type": "array"
+    },
+    "class_mapping": {
+      "anyOf": [
+        {
+          "additionalProperties": {
+            "type": "string"
+          },
+          "type": "object"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Class Mapping"
+    },
+    "training_period": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/Period"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null
+    },
+    "validation_period": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/Period"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null
+    },
+    "prediction_horizon_days": {
+      "anyOf": [
+        {
+          "minimum": 1,
+          "type": "integer"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Prediction Horizon Days"
+    },
+    "calibration": {
+      "default": "uncalibrated",
+      "enum": [
+        "calibrated",
+        "uncalibrated",
+        "not_applicable"
+      ],
+      "title": "Calibration",
+      "type": "string"
+    },
+    "evaluation_metrics": {
+      "additionalProperties": {
+        "type": "number"
+      },
+      "title": "Evaluation Metrics",
+      "type": "object"
+    },
+    "data_version": {
+      "minLength": 1,
+      "title": "Data Version",
+      "type": "string"
+    },
+    "test_cases": {
+      "items": {
+        "$ref": "#/$defs/TestCase"
+      },
+      "title": "Test Cases",
+      "type": "array"
+    }
+  },
+  "required": [
+    "task_id",
+    "model",
+    "artifact",
+    "backend",
+    "inputs",
+    "feature_names",
+    "preprocessing_version",
+    "outputs",
+    "data_version"
+  ],
+  "title": "CX PULSE model manifest v1.0",
+  "type": "object",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://cx-pulse.local/schemas/model-manifest/1.0"
+}

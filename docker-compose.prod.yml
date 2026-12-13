@@ -1,0 +1,116 @@
+# CX PULSE production stack. Only nginx publishes a port. Triton is optional (profile "triton").
+# Usage: docker compose --env-file .env.production -f docker-compose.prod.yml [--profile triton] up -d
+name: cx-pulse
+
+x-logging: &logging
+  driver: json-file
+  options: { max-size: "10m", max-file: "5" }
+
+x-hardening: &hardening
+  security_opt: ["no-new-privileges:true"]
+  cap_drop: ["ALL"]
+  restart: unless-stopped
+  logging: *logging
+
+services:
+  nginx:
+    <<: *hardening
+    image: nginxinc/nginx-unprivileged:1.27-alpine
+    depends_on:
+      backend: { condition: service_healthy }
+      frontend: { condition: service_started }
+    ports:
+      - "${PUBLIC_HTTP_PORT:-80}:8080"
+    environment:
+      API_ACCESS_TOKEN: ${API_ACCESS_TOKEN:?API_ACCESS_TOKEN is required}
+      SERVER_NAME: ${SERVER_NAME:-_}
+      NGINX_ENVSUBST_FILTER: "^(API_ACCESS_TOKEN|SERVER_NAME)$"
+    volumes:
+      - ./infrastructure/nginx/${NGINX_CONF:-http}.conf.template:/etc/nginx/templates/default.conf.template:ro
+      - ${HTPASSWD_FILE:?HTPASSWD_FILE (host path to htpasswd) is required}:/etc/nginx/htpasswd:ro
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:8080/healthz"]
+      interval: 15s
+      timeout: 3s
+      retries: 5
+    networks: [public, app]
+    deploy: { resources: { limits: { cpus: "0.50", memory: 128M } } }
+
+  frontend:
+    <<: *hardening
+    image: cx-pulse-frontend:${IMAGE_TAG:-local}
+    build: { context: ., dockerfile: frontend/Dockerfile.prod }
+    read_only: true
+    tmpfs: ["/tmp"]
+    networks: [app]
+    deploy: { resources: { limits: { cpus: "1.00", memory: 512M } } }
+
+  backend:
+    <<: *hardening
+    image: cx-pulse-backend:${IMAGE_TAG:-local}
+    build: { context: ./backend, dockerfile: Dockerfile.prod }
+    read_only: true
+    tmpfs: ["/tmp"]
+    environment:
+      APP_ENV: production
+      API_ACCESS_TOKEN: ${API_ACCESS_TOKEN:?API_ACCESS_TOKEN is required}
+      CORS_ORIGINS: ${CORS_ORIGINS:?CORS_ORIGINS must list explicit origins}
+      LOG_LEVEL: ${LOG_LEVEL:-INFO}
+      ACTIONS_DB_PATH: /app/data/state/actions.sqlite
+      FEATURE_STORE_PATH: /app/data/processed/features
+      PREDICTION_STORE_PATH: /app/data/processed/predictions
+      MODEL_REPOSITORY_PATH: /app/model_repository
+      INTEGRATION_TEST_MANIFEST: manifests/cxp_integration_test.manifest.json
+      TRITON_ENABLED: ${TRITON_ENABLED:-false}
+      TRITON_URL: http://triton:8000
+      CHURN_PREDICTION_PROVIDER: ${CHURN_PREDICTION_PROVIDER:-synthetic}
+      CHURN_PREDICTION_MANIFEST: ${CHURN_PREDICTION_MANIFEST:-}
+      CONTACT_TYPOLOGY_PROVIDER: ${CONTACT_TYPOLOGY_PROVIDER:-synthetic}
+      CONTACT_TYPOLOGY_MANIFEST: ${CONTACT_TYPOLOGY_MANIFEST:-}
+      QOE_SCORING_PROVIDER: ${QOE_SCORING_PROVIDER:-synthetic}
+      COPILOT_MODE: ${COPILOT_MODE:-deterministic}
+      BEDROCK_MODEL_ID: ${BEDROCK_MODEL_ID:-}
+      BEDROCK_REGION: ${BEDROCK_REGION:-}
+    volumes:
+      - cxp-state:/app/data/state
+      - cxp-processed:/app/data/processed
+      - ./model_repository:/app/model_repository:ro
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request as u; u.urlopen('http://127.0.0.1:8000/api/v1/health', timeout=3)"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      start_period: 20s
+    networks: [app, egress]   # egress only for AWS Bedrock (IAM instance role)
+    deploy: { resources: { limits: { cpus: "2.00", memory: 1G } } }
+
+  triton:
+    <<: *hardening
+    profiles: ["triton"]
+    # Pinned tag. Record the digest at deploy time (scripts/deploy/deploy.sh writes it to .deploy/).
+    image: ${TRITON_IMAGE:-nvcr.io/nvidia/tritonserver:26.09-py3@sha256:350820308a0e62efbb22f9d4e5b29c970b7c7a54f7b275674e457e5fd8bab1a5}
+    entrypoint: ["/opt/cxp/entrypoint.sh"]
+    environment:
+      TRITON_LOAD_MODELS: ${TRITON_LOAD_MODELS:-}   # entrypoint refuses to start when empty
+    volumes:
+      - ./model_repository:/models:ro
+      - ./infrastructure/triton/entrypoint.sh:/opt/cxp/entrypoint.sh:ro
+    expose: ["8000", "8002"]    # internal only: inference + Prometheus metrics, never published
+    shm_size: 256m
+    healthcheck:
+      test: ["CMD", "curl", "-sf", "http://127.0.0.1:8000/v2/health/ready"]
+      interval: 15s
+      timeout: 5s
+      retries: 10
+      start_period: 60s
+    networks: [app]
+    deploy: { resources: { limits: { cpus: "4.00", memory: 4G } } }
+
+networks:
+  public: {}
+  app: { internal: true }
+  egress: {}
+
+volumes:
+  cxp-state: {}
+  cxp-processed: {}

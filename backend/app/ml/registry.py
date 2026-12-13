@@ -110,7 +110,11 @@ class ModelRegistry:
                 UnavailableProvider("TRITON_ENABLED is false."),
                 config_error="provider=triton but TRITON_ENABLED=false.",
             )
-        return self._triton(task_id, provider, manifest_path)
+        resolved = None
+        if manifest_path:
+            candidate = Path(manifest_path)
+            resolved = str(candidate if candidate.is_absolute() else self._root() / candidate)
+        return self._triton(task_id, provider, resolved)
 
     def _triton(self, task_id: str, provider: str, manifest_path: str | None) -> TaskRuntime:
         if provider == "unavailable":

@@ -1,0 +1,50 @@
+# CX PULSE edge proxy (HTTP). Substituted by the nginx entrypoint (envsubst) from container env.
+# Only this service is published. Customer data requires HTTP basic auth; the API token is added
+# here and never reaches the browser.
+limit_req_zone $binary_remote_addr zone=api:10m rate=20r/s;
+server_tokens off;
+# Re-resolve upstreams via Docker DNS so recreated containers are picked up without an nginx restart.
+resolver 127.0.0.11 valid=10s ipv6=off;
+
+server {
+    listen 8080;
+    server_name _;
+    client_max_body_size 256k;
+    client_body_timeout 10s;
+    client_header_timeout 10s;
+    send_timeout 30s;
+    keepalive_timeout 15s;
+
+    add_header X-Content-Type-Options "nosniff" always;
+    add_header X-Frame-Options "DENY" always;
+    add_header Referrer-Policy "same-origin" always;
+
+    location = /healthz { access_log off; default_type text/plain; return 200 "ok\n"; }
+
+    location /api/ {
+        auth_basic "CX Pulse";
+        auth_basic_user_file /etc/nginx/htpasswd;
+        limit_req zone=api burst=40 nodelay;
+        set $backend_up http://backend:8000;
+        proxy_pass $backend_up;
+        proxy_set_header X-Access-Token ${API_ACCESS_TOKEN};
+        proxy_set_header Host $host;
+        proxy_set_header X-Forwarded-For $remote_addr;
+        proxy_set_header X-Forwarded-Proto $scheme;
+        proxy_connect_timeout 3s;
+        proxy_read_timeout 30s;
+        proxy_send_timeout 30s;
+    }
+
+    location / {
+        auth_basic "CX Pulse";
+        auth_basic_user_file /etc/nginx/htpasswd;
+        set $frontend_up http://frontend:3000;
+        proxy_pass $frontend_up;
+        proxy_set_header Host $host;
+        proxy_set_header X-Forwarded-For $remote_addr;
+        proxy_set_header X-Forwarded-Proto $scheme;
+        proxy_connect_timeout 3s;
+        proxy_read_timeout 30s;
+    }
+}
