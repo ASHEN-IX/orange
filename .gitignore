@@ -1,0 +1,53 @@
+# Local environment and credentials
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+secrets/
+
+# Frontend
+node_modules/
+.next/
+out/
+coverage/
+.turbo/
+
+# Python
+.venv/
+venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+
+# Generated analytical data and model artifacts
+data/processed/**
+!data/processed/.gitkeep
+data/fixtures/**
+!data/fixtures/.gitkeep
+data/raw/
+*.parquet
+*.duckdb
+*.sqlite
+*.sqlite3
+model_repository/**/*
+!model_repository/README.md
+!model_repository/.gitkeep
+*.onnx
+*.plan
+*.pt
+*.pth
+*.safetensors
+
+# Operating system / editor
+.DS_Store
+.idea/
+.vscode/*
+!.vscode/extensions.json
+
+# Build and packaging metadata
+*.tsbuildinfo
+*.egg-info/
+artifacts/

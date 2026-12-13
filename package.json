@@ -1,0 +1,11 @@
+{
+  "name": "cx-pulse",
+  "private": true,
+  "packageManager": "pnpm@9.15.9",
+  "scripts": {
+    "dev": "pnpm --filter cx-pulse-frontend dev",
+    "build": "pnpm --filter cx-pulse-frontend build",
+    "lint": "pnpm --filter cx-pulse-frontend lint",
+    "typecheck": "pnpm --filter cx-pulse-frontend typecheck"
+  }
+}
