@@ -58,3 +58,6 @@ model_repository/**/*
 *.tsbuildinfo
 *.egg-info/
 artifacts/
+
+# Local deployment state and temporary build sources
+.deploy/
