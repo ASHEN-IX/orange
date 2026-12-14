@@ -1,0 +1,18 @@
+# Build context: triton-cpu-build/artifacts, containing install/ from r25.08.
+FROM ubuntu:24.04
+ENV DEBIAN_FRONTEND=noninteractive OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1
+RUN apt-get update && apt-get install -y --no-install-recommends \
+    ca-certificates curl libb64-0d libcurl4t64 libgomp1 libgoogle-perftools4t64 \
+    libnuma1 libssl3t64 libstdc++6 libre2-10 zlib1g \
+    && rm -rf /var/lib/apt/lists/* \
+    && groupadd --gid 10001 triton \
+    && useradd --uid 10001 --gid 10001 --no-create-home --shell /usr/sbin/nologin triton
+COPY install/bin/ /opt/tritonserver/bin/
+COPY install/lib/ /opt/tritonserver/lib/
+COPY install/backends/fil/ /opt/tritonserver/backends/fil/
+COPY install/LICENSE install/TRITON_VERSION /opt/tritonserver/
+ENV PATH=/opt/tritonserver/bin:$PATH LD_LIBRARY_PATH=/opt/tritonserver/lib:/opt/tritonserver/backends/fil
+USER 10001:10001
+EXPOSE 8000 8002
+ENTRYPOINT ["tritonserver"]
+CMD ["--model-repository=/models", "--model-control-mode=explicit", "--allow-grpc=false", "--allow-metrics=true", "--allow-gpu-metrics=false", "--allow-cpu-metrics=true"]

@@ -1,0 +1,77 @@
+# Independent inference service; does not replace or restart application services.
+services:
+  backend:
+    profiles: [gateway]
+    image: cx-pulse-backend:triton-cpu
+    container_name: cxp-backend
+    user: "10001:10001"
+    restart: unless-stopped
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    mem_limit: 256m
+    cpus: 0.5
+    env_file: [.env.backend.ec2]
+    environment:
+      TRITON_ENABLED: "true"
+      TRITON_URL: http://triton:8000
+      MODEL_REPOSITORY_PATH: /app/model_repository
+      INTEGRATION_TEST_MANIFEST: manifests/cxp_fil_synthetic_test.manifest.json
+    volumes:
+      - ./model_repository:/app/model_repository:ro
+      - /home/ubuntu/cxp-backend-state:/app/data/state
+    tmpfs:
+      - /tmp:rw,noexec,nosuid,size=16m
+    ports: ["127.0.0.1:8000:8000"]
+    networks: [inference]
+    depends_on:
+      triton:
+        condition: service_healthy
+    healthcheck:
+      test: [CMD, python, -c, "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/api/v1/health', timeout=3)"]
+      interval: 15s
+      timeout: 5s
+      retries: 4
+  triton:
+    image: cxp-triton-cpu:25.08
+    container_name: cxp-triton
+    user: "10001:10001"
+    restart: unless-stopped
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    pids_limit: 128
+    mem_limit: 768m
+    cpus: 1.0
+    environment:
+      OMP_NUM_THREADS: "1"
+    command:
+      - --model-repository=/models
+      - --model-control-mode=explicit
+      - --load-model=cxp_fil_synthetic_test
+      - --allow-http=true
+      - --http-port=8000
+      - --allow-grpc=false
+      - --allow-metrics=true
+      - --allow-gpu-metrics=false
+      - --allow-cpu-metrics=true
+      - --metrics-port=8002
+      - --strict-readiness=true
+    volumes:
+      - ./model_repository:/models:ro
+    tmpfs:
+      - /tmp:rw,noexec,nosuid,size=64m
+    ports:
+      - "127.0.0.1:8100:8000"
+      - "127.0.0.1:8102:8002"
+    networks: [inference]
+    healthcheck:
+      test: [CMD, curl, -fsS, --max-time, "3", http://127.0.0.1:8000/v2/health/ready]
+      interval: 15s
+      timeout: 5s
+      retries: 4
+      start_period: 30s
+networks:
+  inference:
+    name: cxp-inference
+    internal: true

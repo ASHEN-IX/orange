@@ -134,3 +134,24 @@ def test_access_token_protects_customer_data(monkeypatch, tmp_path):
     assert c.get("/api/v1/customers/CUST-000001/explanation").status_code == 401
     ok = c.get("/api/v1/customers/CUST-000001/explanation", headers={"X-Access-Token": "x" * 32})
     assert ok.status_code == 200
+
+
+@pytest.mark.parametrize("error_type,status,code", [
+    ("timeout", 504, "inference_timeout"),
+    ("unavailable", 503, "model_unavailable"),
+])
+def test_integration_gateway_propagates_triton_errors(client, monkeypatch, error_type, status, code):
+    from types import SimpleNamespace
+    from app import main
+    from app.ml.errors import InferenceTimeoutError, ModelUnavailableError
+
+    def fail(_inputs):
+        error = InferenceTimeoutError if error_type == "timeout" else ModelUnavailableError
+        raise error("Simulated inference dependency failure")
+
+    runtime = main.registry.get("integration_test")
+    monkeypatch.setattr(runtime, "feature_names", ("f0", "f1", "f2", "f3"))
+    monkeypatch.setattr(runtime, "provider", SimpleNamespace(kind="triton", infer=fail))
+    response = client.post("/api/v1/inference/integration-test", json={"values": [1, 2, 3, 4]})
+    assert response.status_code == status
+    assert response.json()["error"]["code"] == code

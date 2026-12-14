@@ -13,6 +13,7 @@ import pytest
 from app.data.provider import create_synthetic_dataset
 from app.ml.batch import BatchRunner
 from app.ml.errors import (
+    InferenceTimeoutError,
     InvalidInputError,
     ManifestError,
     ModelUnavailableError,
@@ -47,6 +48,8 @@ def triton_mock(fail: str | None = None) -> httpx.MockTransport:
                 },
             )
         if path.endswith("/infer"):
+            if fail == "timeout":
+                raise httpx.ReadTimeout("test deadline exceeded", request=request)
             body = json.loads(request.content)
             x = np.array(body["inputs"][0]["data"], dtype=np.float32).reshape(
                 body["inputs"][0]["shape"]
@@ -107,7 +110,8 @@ def test_triton_integration_model_end_to_end_mocked(tmp_path):
     online = OnlineInference(reg, reg.settings, create_synthetic_dataset(reg.settings))
     out = online.integration_test([1, 2, 3, 4])
     assert out["output"] == pytest.approx(30.5)
-    assert out["is_test_model"] is True and out["source"] == "real_model"
+    assert out["is_test_model"] is True and out["source"] == "synthetic"
+    assert out["provider"] == "triton"
 
 
 def test_triton_down_is_unavailable_not_silent(tmp_path):
@@ -125,6 +129,13 @@ def test_invalid_input_rejected(tmp_path):
         online.integration_test([1, 2, 3])
     with pytest.raises(InvalidInputError):
         online.integration_test([1, 2, 3, float("nan")])
+
+
+def test_triton_inference_timeout_is_explicit(tmp_path):
+    reg = ModelRegistry(settings(tmp_path), transport=triton_mock("timeout"))
+    online = OnlineInference(reg, reg.settings, create_synthetic_dataset(reg.settings))
+    with pytest.raises(InferenceTimeoutError):
+        online.integration_test([1, 2, 3, 4])
 
 
 def test_real_provider_without_manifest_never_falls_back(tmp_path):
@@ -224,3 +235,31 @@ def test_correlation_sign_flip():
     rep = correlation_report([1, 2, 3, 4, 5], [5, 4, 3, 2, 1])
     assert rep["pearson_sign_flipped"] == pytest.approx(1.0)
     assert rep["spearman_sign_flipped"] == pytest.approx(1.0)
+
+
+def test_integration_uses_manifest_tensor_names(tmp_path):
+    """FIL's fixed tensor names must reach Triton through the existing API path."""
+    raw = json.loads(MANIFEST.read_text())
+    raw["inputs"][0]["name"] = "input__0"
+    raw["outputs"][0]["name"] = "output__0"
+    raw["test_cases"] = []
+    manifest_path = tmp_path / "fil-names.manifest.json"
+    manifest_path.write_text(json.dumps(raw))
+
+    def handler(request):
+        if request.url.path.endswith("/infer"):
+            body = json.loads(request.content)
+            assert body["inputs"][0]["name"] == "input__0"
+            assert body["inputs"][0]["shape"] == [1, 4]
+            return httpx.Response(200, json={"outputs": [{"name": "output__0",
+                "datatype": "FP32", "shape": [1, 1], "data": [1.0]}]})
+        if request.url.path == "/v2/models/cxp_integration_test":
+            return httpx.Response(200, json={"inputs": raw["inputs"], "outputs": raw["outputs"]})
+        return httpx.Response(200)
+
+    reg = ModelRegistry(settings(tmp_path, integration_test_manifest=str(manifest_path)),
+                        transport=httpx.MockTransport(handler))
+    online = OnlineInference(reg, reg.settings, create_synthetic_dataset(reg.settings))
+    out = online.integration_test([1, 2, 3, 4])
+    assert out["output"] == 1.0
+    assert out["is_test_model"] is True

@@ -44,7 +44,9 @@ class TaskRuntime:
     @property
     def source(self) -> str:
         """Provenance of produced values: synthetic | real_model | unavailable."""
-        if self.provider.kind == "synthetic":
+        if self.provider.kind == "synthetic" or (
+            self.manifest is not None and self.manifest.is_test_model
+        ):
             return "synthetic"
         if self.provider.kind in ("triton", "formula"):
             return "real_model"

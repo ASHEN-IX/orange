@@ -148,17 +148,21 @@ class OnlineInference:
         rt = self.registry.get("integration_test")
         if rt.provider.kind == "unavailable":
             raise ModelUnavailableError(rt.status().reason or "Integration test model disabled.")
-        if len(values) != 4:
-            raise InvalidInputError("integration test expects exactly 4 values.")
+        if len(values) != len(rt.feature_names):
+            raise InvalidInputError(
+                f"integration test expects exactly {len(rt.feature_names)} values."
+            )
         if not all(isinstance(v, int | float) and np.isfinite(v) for v in values):
             raise InvalidInputError("integration test values must be finite numbers.")
-        result = rt.provider.infer({"features": np.asarray([values], dtype=np.float32)})
+        result = rt.provider.infer({rt.feature_tensor: np.asarray([values], dtype=np.float32)})
+        assert rt.manifest is not None
+        output_name = rt.manifest.outputs[0].name
         return self._envelope(
             rt,
             result,
             {
                 "input": values,
-                "output": float(result.outputs["score"][0, 0]),
+                "output": float(result.outputs[output_name][0, 0]),
                 "is_test_model": True,
             },
         )
